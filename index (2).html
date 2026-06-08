@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AirDeals – Passagens Aéreas Baratas</title>
+<meta name="description" content="Monitore voos, receba alertas e economize em suas viagens."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'DM Sans',system-ui,sans-serif}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-thumb{background:#374151;border-radius:2px}
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.5;cursor:pointer}
+@keyframes kpulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes kbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes kfade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.ap{animation:kpulse 2s ease-in-out infinite}
+.ab{animation:kbounce 1s infinite}
+.af{animation:kfade .25s ease forwards}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const {useState,useEffect,useRef,createElement:e,Fragment} = React;
+
+/* ── ICONS ─────────────────────────────────────────────────────────── */
+const ic=(d,s=18,cx="")=>e("svg",{width:s,height:s,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor",strokeWidth:"1.8",strokeLinecap:"round",strokeLinejoin:"round",className:cx,dangerouslySetInnerHTML:{__html:d}});
+const IPlane  =p=>ic('<path d="M2 22h20"/><path d="M6.36 17.4 4 17l-2-4 1.1-.55a2 2 0 0 1 1.8 0l.17.1A2 2 0 0 0 6.8 12.5l.2-.1a2 2 0 0 0 1-1.73V6a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v4.5a2 2 0 0 0 1 1.73l.2.1a2 2 0 0 0 1.37.1l.17-.1a2 2 0 0 1 1.8 0L22 12.8 20 17l-2.36.4"/><path d="m9.5 10.5 2.5 2 2.5-2"/>',p.s||18,p.cx||"");
+const ISearch =p=>ic('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>',p.s||18,p.cx||"");
+const IBell   =p=>ic('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',p.s||18,p.cx||"");
+const ITrend  =p=>ic('<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',p.s||18,p.cx||"");
+const IPin    =p=>ic('<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',p.s||18,p.cx||"");
+const ICal    =p=>ic('<rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>',p.s||18,p.cx||"");
+const IUsers  =p=>ic('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',p.s||18,p.cx||"");
+const IArrow  =p=>ic('<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',p.s||18,p.cx||"");
+const IFilter =p=>ic('<polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>',p.s||18,p.cx||"");
+const IMoon   =p=>ic('<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',p.s||18,p.cx||"");
+const ISun    =p=>ic('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2m-4.34-7.07-1.41 1.41M6.34 17.66l-1.41 1.41"/>',p.s||18,p.cx||"");
+const IHeart  =p=>e("svg",{width:p.s||18,height:p.s||18,viewBox:"0 0 24 24",fill:p.filled?"currentColor":"none",stroke:"currentColor",strokeWidth:"1.8",strokeLinecap:"round",strokeLinejoin:"round",className:p.cx||"",dangerouslySetInnerHTML:{__html:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>'}});
+const IGlobe  =p=>ic('<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',p.s||18,p.cx||"");
+const IZap    =p=>ic('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>',p.s||18,p.cx||"");
+const ILogin  =p=>ic('<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/>',p.s||18,p.cx||"");
+
+/* ── AIRPORTS ───────────────────────────────────────────────────────── */
+const AIRPORTS=[
+/* BRASIL */
+{c:"GRU",city:"São Paulo",ctry:"Brasil",n:"Guarulhos Int'l"},{c:"CGH",city:"São Paulo",ctry:"Brasil",n:"Congonhas"},{c:"VCP",city:"Campinas",ctry:"Brasil",n:"Viracopos"},{c:"GIG",city:"Rio de Janeiro",ctry:"Brasil",n:"Galeão Int'l"},{c:"SDU",city:"Rio de Janeiro",ctry:"Brasil",n:"Santos Dumont"},{c:"BSB",city:"Brasília",ctry:"Brasil",n:"Presidente JK"},{c:"SSA",city:"Salvador",ctry:"Brasil",n:"Luís E. Magalhães"},{c:"REC",city:"Recife",ctry:"Brasil",n:"Guararapes"},{c:"FOR",city:"Fortaleza",ctry:"Brasil",n:"Pinto Martins"},{c:"MAO",city:"Manaus",ctry:"Brasil",n:"Eduardo Gomes"},{c:"BEL",city:"Belém",ctry:"Brasil",n:"Val de Cans"},{c:"CWB",city:"Curitiba",ctry:"Brasil",n:"Afonso Pena"},{c:"POA",city:"Porto Alegre",ctry:"Brasil",n:"Salgado Filho"},{c:"FLN",city:"Florianópolis",ctry:"Brasil",n:"Hercílio Luz"},{c:"NAT",city:"Natal",ctry:"Brasil",n:"São Gonçalo do Amarante"},{c:"MCZ",city:"Maceió",ctry:"Brasil",n:"Zumbi dos Palmares"},{c:"AJU",city:"Aracaju",ctry:"Brasil",n:"Santa Maria"},{c:"THE",city:"Teresina",ctry:"Brasil",n:"Senador Petrônio Portella"},{c:"SLZ",city:"São Luís",ctry:"Brasil",n:"Cunha Machado"},{c:"BVB",city:"Boa Vista",ctry:"Brasil",n:"Atlas Brasil Cantanhede"},{c:"PMW",city:"Palmas",ctry:"Brasil",n:"Brigadeiro Lysias Rodrigues"},{c:"CGR",city:"Campo Grande",ctry:"Brasil",n:"Campo Grande Int'l"},{c:"CGB",city:"Cuiabá",ctry:"Brasil",n:"Marechal Rondon"},{c:"PVH",city:"Porto Velho",ctry:"Brasil",n:"Jorge Teixeira"},{c:"RBR",city:"Rio Branco",ctry:"Brasil",n:"Plácido de Castro"},{c:"JPA",city:"João Pessoa",ctry:"Brasil",n:"Castro Pinto"},{c:"VIX",city:"Vitória",ctry:"Brasil",n:"Eurico de Aguiar Salles"},{c:"CNF",city:"Belo Horizonte",ctry:"Brasil",n:"Tancredo Neves"},{c:"PLU",city:"Belo Horizonte",ctry:"Brasil",n:"Pampulha"},{c:"GYN",city:"Goiânia",ctry:"Brasil",n:"Santa Genoveva"},{c:"IOS",city:"Ilhéus",ctry:"Brasil",n:"Jorge Amado"},{c:"UDI",city:"Uberlândia",ctry:"Brasil",n:"Ten. Cel. César Bombonato"},{c:"RAO",city:"Ribeirão Preto",ctry:"Brasil",n:"Leite Lopes"},{c:"JOI",city:"Joinville",ctry:"Brasil",n:"Lauro Carneiro de Loyola"},{c:"NVT",city:"Navegantes",ctry:"Brasil",n:"Ministro Victor Konder"},{c:"LDB",city:"Londrina",ctry:"Brasil",n:"Governador José Richa"},{c:"MGF",city:"Maringá",ctry:"Brasil",n:"Regional de Maringá"},{c:"STM",city:"Santarém",ctry:"Brasil",n:"Maestro Wilson Fonseca"},{c:"IPN",city:"Ipatinga",ctry:"Brasil",n:"Usiminas"},
+/* SOUTH AMERICA */
+{c:"EZE",city:"Buenos Aires",ctry:"Argentina",n:"Ministro Pistarini"},{c:"AEP",city:"Buenos Aires",ctry:"Argentina",n:"Jorge Newbery"},{c:"COR",city:"Córdoba",ctry:"Argentina",n:"Ingeniero Taravella"},{c:"MDZ",city:"Mendoza",ctry:"Argentina",n:"El Plumerillo"},{c:"IGR",city:"Iguazú",ctry:"Argentina",n:"Cataratas del Iguazú"},{c:"USH",city:"Ushuaia",ctry:"Argentina",n:"Malvinas Argentinas"},{c:"SCL",city:"Santiago",ctry:"Chile",n:"Arturo Merino Benítez"},{c:"PMC",city:"Puerto Montt",ctry:"Chile",n:"El Tepual"},{c:"ANF",city:"Antofagasta",ctry:"Chile",n:"Andrés Sabella"},{c:"IQQ",city:"Iquique",ctry:"Chile",n:"Diego Aracena"},{c:"LIM",city:"Lima",ctry:"Peru",n:"Jorge Chávez"},{c:"CUZ",city:"Cusco",ctry:"Peru",n:"Alejandro Velasco Astete"},{c:"BOG",city:"Bogotá",ctry:"Colômbia",n:"El Dorado"},{c:"MDE",city:"Medellín",ctry:"Colômbia",n:"José María Córdova"},{c:"CLO",city:"Cali",ctry:"Colômbia",n:"Alfonso Bonilla Aragón"},{c:"GYE",city:"Guayaquil",ctry:"Equador",n:"José Joaquín de Olmedo"},{c:"UIO",city:"Quito",ctry:"Equador",n:"Mariscal Sucre"},{c:"CCS",city:"Caracas",ctry:"Venezuela",n:"Simón Bolívar"},{c:"MVD",city:"Montevidéu",ctry:"Uruguai",n:"Carrasco Int'l"},{c:"ASU",city:"Assunção",ctry:"Paraguai",n:"Silvio Pettirossi"},{c:"VVI",city:"Santa Cruz",ctry:"Bolívia",n:"Viru Viru"},{c:"LPB",city:"La Paz",ctry:"Bolívia",n:"El Alto"},{c:"PBM",city:"Paramaribo",ctry:"Suriname",n:"Johan Adolf Pengel"},
+/* NORTH AMERICA */
+{c:"JFK",city:"Nova York",ctry:"EUA",n:"John F. Kennedy"},{c:"LGA",city:"Nova York",ctry:"EUA",n:"LaGuardia"},{c:"EWR",city:"Newark",ctry:"EUA",n:"Newark Liberty"},{c:"LAX",city:"Los Angeles",ctry:"EUA",n:"Los Angeles Int'l"},{c:"ORD",city:"Chicago",ctry:"EUA",n:"O'Hare Int'l"},{c:"ATL",city:"Atlanta",ctry:"EUA",n:"Hartsfield-Jackson"},{c:"MIA",city:"Miami",ctry:"EUA",n:"Miami Int'l"},{c:"FLL",city:"Fort Lauderdale",ctry:"EUA",n:"Fort Lauderdale Int'l"},{c:"DFW",city:"Dallas",ctry:"EUA",n:"Dallas/Fort Worth"},{c:"DEN",city:"Denver",ctry:"EUA",n:"Denver Int'l"},{c:"SFO",city:"San Francisco",ctry:"EUA",n:"San Francisco Int'l"},{c:"SEA",city:"Seattle",ctry:"EUA",n:"Seattle-Tacoma"},{c:"LAS",city:"Las Vegas",ctry:"EUA",n:"Harry Reid Int'l"},{c:"PHX",city:"Phoenix",ctry:"EUA",n:"Sky Harbor"},{c:"IAH",city:"Houston",ctry:"EUA",n:"George Bush Int'l"},{c:"MCO",city:"Orlando",ctry:"EUA",n:"Orlando Int'l"},{c:"BOS",city:"Boston",ctry:"EUA",n:"Logan Int'l"},{c:"DCA",city:"Washington",ctry:"EUA",n:"Reagan National"},{c:"IAD",city:"Washington",ctry:"EUA",n:"Dulles Int'l"},{c:"MSP",city:"Minneapolis",ctry:"EUA",n:"Minneapolis-St. Paul"},{c:"DTW",city:"Detroit",ctry:"EUA",n:"Detroit Metropolitan"},{c:"PHL",city:"Filadélfia",ctry:"EUA",n:"Philadelphia Int'l"},{c:"CLT",city:"Charlotte",ctry:"EUA",n:"Douglas Int'l"},{c:"SLC",city:"Salt Lake City",ctry:"EUA",n:"Salt Lake City Int'l"},{c:"PDX",city:"Portland",ctry:"EUA",n:"Portland Int'l"},{c:"AUS",city:"Austin",ctry:"EUA",n:"Austin-Bergstrom"},{c:"SAN",city:"San Diego",ctry:"EUA",n:"San Diego Int'l"},{c:"MSY",city:"Nova Orleans",ctry:"EUA",n:"Louis Armstrong"},{c:"HNL",city:"Honolulu",ctry:"EUA",n:"Daniel K. Inouye"},{c:"SJU",city:"San Juan",ctry:"Porto Rico",n:"Luis Muñoz Marín"},{c:"YYZ",city:"Toronto",ctry:"Canadá",n:"Pearson Int'l"},{c:"YUL",city:"Montreal",ctry:"Canadá",n:"Trudeau Int'l"},{c:"YVR",city:"Vancouver",ctry:"Canadá",n:"Vancouver Int'l"},{c:"YYC",city:"Calgary",ctry:"Canadá",n:"Calgary Int'l"},{c:"MEX",city:"Cidade do México",ctry:"México",n:"Benito Juárez"},{c:"CUN",city:"Cancún",ctry:"México",n:"Cancún Int'l"},{c:"GDL",city:"Guadalajara",ctry:"México",n:"Miguel Hidalgo"},{c:"HAV",city:"Havana",ctry:"Cuba",n:"José Martí"},{c:"SDQ",city:"Santo Domingo",ctry:"Rep. Dominicana",n:"Las Américas"},{c:"PUJ",city:"Punta Cana",ctry:"Rep. Dominicana",n:"Punta Cana Int'l"},{c:"SJO",city:"San José",ctry:"Costa Rica",n:"Juan Santamaría"},{c:"PTY",city:"Panamá",ctry:"Panamá",n:"Tocumen Int'l"},{c:"KIN",city:"Kingston",ctry:"Jamaica",n:"Norman Manley"},
+/* EUROPE */
+{c:"LHR",city:"Londres",ctry:"Reino Unido",n:"Heathrow"},{c:"LGW",city:"Londres",ctry:"Reino Unido",n:"Gatwick"},{c:"STN",city:"Londres",ctry:"Reino Unido",n:"Stansted"},{c:"MAN",city:"Manchester",ctry:"Reino Unido",n:"Manchester Airport"},{c:"EDI",city:"Edimburgo",ctry:"Reino Unido",n:"Edinburgh Airport"},{c:"GLA",city:"Glasgow",ctry:"Reino Unido",n:"Glasgow Airport"},{c:"CDG",city:"Paris",ctry:"França",n:"Charles de Gaulle"},{c:"ORY",city:"Paris",ctry:"França",n:"Orly"},{c:"NCE",city:"Nice",ctry:"França",n:"Côte d'Azur"},{c:"LYS",city:"Lyon",ctry:"França",n:"Saint-Exupéry"},{c:"MRS",city:"Marselha",ctry:"França",n:"Provence Airport"},{c:"MAD",city:"Madrid",ctry:"Espanha",n:"Adolfo Suárez Barajas"},{c:"BCN",city:"Barcelona",ctry:"Espanha",n:"Josep Tarradellas El Prat"},{c:"AGP",city:"Málaga",ctry:"Espanha",n:"Costa del Sol"},{c:"PMI",city:"Palma de Maiorca",ctry:"Espanha",n:"Son Sant Joan"},{c:"LPA",city:"Gran Canária",ctry:"Espanha",n:"Gran Canária Int'l"},{c:"TFS",city:"Tenerife",ctry:"Espanha",n:"Reina Sofía"},{c:"IBZ",city:"Ibiza",ctry:"Espanha",n:"Ibiza Airport"},{c:"LIS",city:"Lisboa",ctry:"Portugal",n:"Humberto Delgado"},{c:"OPO",city:"Porto",ctry:"Portugal",n:"Francisco Sá Carneiro"},{c:"FAO",city:"Faro",ctry:"Portugal",n:"Faro Airport"},{c:"FRA",city:"Frankfurt",ctry:"Alemanha",n:"Frankfurt am Main"},{c:"MUC",city:"Munique",ctry:"Alemanha",n:"Franz Josef Strauss"},{c:"BER",city:"Berlim",ctry:"Alemanha",n:"Brandenburg Int'l"},{c:"DUS",city:"Düsseldorf",ctry:"Alemanha",n:"Düsseldorf Airport"},{c:"HAM",city:"Hamburgo",ctry:"Alemanha",n:"Hamburg Airport"},{c:"AMS",city:"Amsterdã",ctry:"Países Baixos",n:"Schiphol"},{c:"BRU",city:"Bruxelas",ctry:"Bélgica",n:"Brussels Airport"},{c:"ZRH",city:"Zurique",ctry:"Suíça",n:"Zürich Airport"},{c:"GVA",city:"Genebra",ctry:"Suíça",n:"Geneva Airport"},{c:"VIE",city:"Viena",ctry:"Áustria",n:"Vienna Int'l"},{c:"FCO",city:"Roma",ctry:"Itália",n:"Fiumicino"},{c:"MXP",city:"Milão",ctry:"Itália",n:"Malpensa"},{c:"VCE",city:"Veneza",ctry:"Itália",n:"Marco Polo"},{c:"NAP",city:"Nápoles",ctry:"Itália",n:"Naples Int'l"},{c:"OSL",city:"Oslo",ctry:"Noruega",n:"Gardermoen"},{c:"CPH",city:"Copenhague",ctry:"Dinamarca",n:"Kastrup"},{c:"ARN",city:"Estocolmo",ctry:"Suécia",n:"Arlanda"},{c:"HEL",city:"Helsinque",ctry:"Finlândia",n:"Helsinki-Vantaa"},{c:"WAW",city:"Varsóvia",ctry:"Polônia",n:"Frederic Chopin"},{c:"KRK",city:"Cracóvia",ctry:"Polônia",n:"John Paul II"},{c:"PRG",city:"Praga",ctry:"Rep. Tcheca",n:"Václav Havel"},{c:"BUD",city:"Budapeste",ctry:"Hungria",n:"Ferenc Liszt"},{c:"OTP",city:"Bucareste",ctry:"Romênia",n:"Henri Coandă"},{c:"ATH",city:"Atenas",ctry:"Grécia",n:"Eleftherios Venizelos"},{c:"HER",city:"Heraklion",ctry:"Grécia",n:"Nikos Kazantzakis"},{c:"IST",city:"Istambul",ctry:"Turquia",n:"Istanbul Airport"},{c:"SAW",city:"Istambul",ctry:"Turquia",n:"Sabiha Gökçen"},{c:"AYT",city:"Antalya",ctry:"Turquia",n:"Antalya Airport"},{c:"SVO",city:"Moscou",ctry:"Rússia",n:"Sheremetyevo"},{c:"DME",city:"Moscou",ctry:"Rússia",n:"Domodedovo"},{c:"LED",city:"São Petersburgo",ctry:"Rússia",n:"Pulkovo"},{c:"KBP",city:"Kiev",ctry:"Ucrânia",n:"Boryspil"},{c:"RIX",city:"Riga",ctry:"Letônia",n:"Riga Int'l"},{c:"TLL",city:"Tallinn",ctry:"Estônia",n:"Lennart Meri"},{c:"VNO",city:"Vilnius",ctry:"Lituânia",n:"Vilnius Int'l"},{c:"DUB",city:"Dublin",ctry:"Irlanda",n:"Dublin Airport"},{c:"KEF",city:"Reykjavik",ctry:"Islândia",n:"Keflavik Int'l"},{c:"LJU",city:"Liubliana",ctry:"Eslovênia",n:"Jože Pučnik"},{c:"ZAG",city:"Zagreb",ctry:"Croácia",n:"Franjo Tuđman"},{c:"DBV",city:"Dubrovnik",ctry:"Croácia",n:"Dubrovnik Airport"},{c:"BEG",city:"Belgrado",ctry:"Sérvia",n:"Nikola Tesla"},{c:"SKP",city:"Skopje",ctry:"Macedônia",n:"Alexander the Great"},{c:"TIA",city:"Tirana",ctry:"Albânia",n:"Mother Teresa"},
+/* MIDDLE EAST */
+{c:"DXB",city:"Dubai",ctry:"Emirados Árabes",n:"Dubai Int'l"},{c:"AUH",city:"Abu Dhabi",ctry:"Emirados Árabes",n:"Zayed Int'l"},{c:"DOH",city:"Doha",ctry:"Catar",n:"Hamad Int'l"},{c:"BAH",city:"Manama",ctry:"Barein",n:"Bahrain Int'l"},{c:"MCT",city:"Mascate",ctry:"Omã",n:"Muscat Int'l"},{c:"KWI",city:"Kuwait City",ctry:"Kuwait",n:"Kuwait Int'l"},{c:"RUH",city:"Riade",ctry:"Arábia Saudita",n:"King Khalid"},{c:"JED",city:"Jidá",ctry:"Arábia Saudita",n:"King Abdulaziz"},{c:"TLV",city:"Tel Aviv",ctry:"Israel",n:"Ben Gurion"},{c:"AMM",city:"Amã",ctry:"Jordânia",n:"Queen Alia"},{c:"BEY",city:"Beirute",ctry:"Líbano",n:"Rafic Hariri"},{c:"IKA",city:"Teerã",ctry:"Irã",n:"Imam Khomeini"},
+/* AFRICA */
+{c:"CAI",city:"Cairo",ctry:"Egito",n:"Cairo Int'l"},{c:"HRG",city:"Hurghada",ctry:"Egito",n:"Hurghada Int'l"},{c:"SSH",city:"Sharm el-Sheikh",ctry:"Egito",n:"Ophira Int'l"},{c:"CMN",city:"Casablanca",ctry:"Marrocos",n:"Mohammed V"},{c:"RAK",city:"Marraquexe",ctry:"Marrocos",n:"Menara Airport"},{c:"TUN",city:"Túnis",ctry:"Tunísia",n:"Carthage Int'l"},{c:"ALG",city:"Argel",ctry:"Argélia",n:"Houari Boumediene"},{c:"ADD",city:"Adis Abeba",ctry:"Etiópia",n:"Bole Int'l"},{c:"NBO",city:"Nairóbi",ctry:"Quênia",n:"Jomo Kenyatta"},{c:"MBA",city:"Mombasa",ctry:"Quênia",n:"Moi Int'l"},{c:"DAR",city:"Dar es Salaam",ctry:"Tanzânia",n:"Julius Nyerere"},{c:"ZNZ",city:"Zanzibar",ctry:"Tanzânia",n:"Abeid Amani Karume"},{c:"EBB",city:"Campala",ctry:"Uganda",n:"Entebbe Int'l"},{c:"LOS",city:"Lagos",ctry:"Nigéria",n:"Murtala Muhammed"},{c:"ABV",city:"Abuja",ctry:"Nigéria",n:"Nnamdi Azikiwe"},{c:"ACC",city:"Acra",ctry:"Gana",n:"Kotoka Int'l"},{c:"DKR",city:"Dakar",ctry:"Senegal",n:"Blaise Diagne"},{c:"JNB",city:"Joanesburgo",ctry:"África do Sul",n:"OR Tambo"},{c:"CPT",city:"Cidade do Cabo",ctry:"África do Sul",n:"Cape Town Int'l"},{c:"DUR",city:"Durban",ctry:"África do Sul",n:"King Shaka"},{c:"LAD",city:"Luanda",ctry:"Angola",n:"Quatro de Fevereiro"},{c:"MRU",city:"Ilhas Maurício",ctry:"Maurício",n:"Sir Seewoosagur Ramgoolam"},{c:"SEZ",city:"Mahé",ctry:"Seicheles",n:"Seychelles Int'l"},
+/* ASIA */
+{c:"PEK",city:"Pequim",ctry:"China",n:"Capital Int'l"},{c:"PKX",city:"Pequim",ctry:"China",n:"Daxing Int'l"},{c:"PVG",city:"Xangai",ctry:"China",n:"Pudong Int'l"},{c:"SHA",city:"Xangai",ctry:"China",n:"Hongqiao Int'l"},{c:"CAN",city:"Guangzhou",ctry:"China",n:"Baiyun Int'l"},{c:"SZX",city:"Shenzhen",ctry:"China",n:"Bao'an Int'l"},{c:"CTU",city:"Chengdu",ctry:"China",n:"Tianfu Int'l"},{c:"HKG",city:"Hong Kong",ctry:"China",n:"Hong Kong Int'l"},{c:"TPE",city:"Taipei",ctry:"Taiwan",n:"Taoyuan Int'l"},{c:"NRT",city:"Tóquio",ctry:"Japão",n:"Narita Int'l"},{c:"HND",city:"Tóquio",ctry:"Japão",n:"Haneda"},{c:"KIX",city:"Osaka",ctry:"Japão",n:"Kansai Int'l"},{c:"NGO",city:"Nagoya",ctry:"Japão",n:"Chubu Centrair"},{c:"CTS",city:"Sapporo",ctry:"Japão",n:"New Chitose"},{c:"FUK",city:"Fukuoka",ctry:"Japão",n:"Fukuoka Airport"},{c:"ICN",city:"Seul",ctry:"Coreia do Sul",n:"Incheon Int'l"},{c:"GMP",city:"Seul",ctry:"Coreia do Sul",n:"Gimpo Int'l"},{c:"PUS",city:"Busan",ctry:"Coreia do Sul",n:"Gimhae Int'l"},{c:"SIN",city:"Singapura",ctry:"Singapura",n:"Changi Airport"},{c:"KUL",city:"Kuala Lumpur",ctry:"Malásia",n:"KL Int'l"},{c:"BKK",city:"Bangkok",ctry:"Tailândia",n:"Suvarnabhumi"},{c:"DMK",city:"Bangkok",ctry:"Tailândia",n:"Don Mueang"},{c:"HKT",city:"Phuket",ctry:"Tailândia",n:"Phuket Int'l"},{c:"CNX",city:"Chiang Mai",ctry:"Tailândia",n:"Chiang Mai Int'l"},{c:"SGN",city:"Ho Chi Minh",ctry:"Vietnã",n:"Tan Son Nhat"},{c:"HAN",city:"Hanói",ctry:"Vietnã",n:"Noi Bai Int'l"},{c:"DAD",city:"Da Nang",ctry:"Vietnã",n:"Da Nang Int'l"},{c:"REP",city:"Siem Reap",ctry:"Camboja",n:"Angkor Int'l"},{c:"RGN",city:"Rangum",ctry:"Myanmar",n:"Yangon Int'l"},{c:"DEL",city:"Nova Délhi",ctry:"Índia",n:"Indira Gandhi"},{c:"BOM",city:"Mumbai",ctry:"Índia",n:"Chhatrapati Shivaji"},{c:"BLR",city:"Bangalore",ctry:"Índia",n:"Kempegowda"},{c:"MAA",city:"Chennai",ctry:"Índia",n:"Chennai Int'l"},{c:"CCU",city:"Calcutá",ctry:"Índia",n:"Netaji Subhas Bose"},{c:"HYD",city:"Hyderabad",ctry:"Índia",n:"Rajiv Gandhi"},{c:"GOI",city:"Goa",ctry:"Índia",n:"Dabolim Airport"},{c:"CMB",city:"Colombo",ctry:"Sri Lanka",n:"Bandaranaike"},{c:"MLE",city:"Malé",ctry:"Maldivas",n:"Velana Int'l"},{c:"KTM",city:"Catmandu",ctry:"Nepal",n:"Tribhuvan Int'l"},{c:"ISB",city:"Islamabad",ctry:"Paquistão",n:"New Islamabad Int'l"},{c:"KHI",city:"Carachi",ctry:"Paquistão",n:"Jinnah Int'l"},{c:"TAS",city:"Tashkent",ctry:"Uzbequistão",n:"Islam Karimov"},{c:"ALA",city:"Almaty",ctry:"Cazaquistão",n:"Almaty Int'l"},{c:"MNL",city:"Manila",ctry:"Filipinas",n:"Ninoy Aquino"},{c:"CEB",city:"Cebu",ctry:"Filipinas",n:"Mactan-Cebu"},{c:"CGK",city:"Jacarta",ctry:"Indonésia",n:"Soekarno-Hatta"},{c:"DPS",city:"Bali",ctry:"Indonésia",n:"Ngurah Rai"},{c:"SUB",city:"Surabaya",ctry:"Indonésia",n:"Juanda Int'l"},
+/* OCEANIA */
+{c:"SYD",city:"Sydney",ctry:"Austrália",n:"Kingsford Smith"},{c:"MEL",city:"Melbourne",ctry:"Austrália",n:"Tullamarine"},{c:"BNE",city:"Brisbane",ctry:"Austrália",n:"Brisbane Airport"},{c:"PER",city:"Perth",ctry:"Austrália",n:"Perth Airport"},{c:"ADL",city:"Adelaide",ctry:"Austrália",n:"Adelaide Airport"},{c:"OOL",city:"Gold Coast",ctry:"Austrália",n:"Gold Coast Airport"},{c:"CNS",city:"Cairns",ctry:"Austrália",n:"Cairns Airport"},{c:"DRW",city:"Darwin",ctry:"Austrália",n:"Darwin Int'l"},{c:"AKL",city:"Auckland",ctry:"Nova Zelândia",n:"Auckland Airport"},{c:"WLG",city:"Wellington",ctry:"Nova Zelândia",n:"Wellington Airport"},{c:"CHC",city:"Christchurch",ctry:"Nova Zelândia",n:"Christchurch Airport"},{c:"NAN",city:"Nadi",ctry:"Fiji",n:"Nadi Int'l"},{c:"PPT",city:"Papeete",ctry:"Polinésia Francesa",n:"Faaa Int'l"},
+];
+
+const FLAGS={"Brasil":"🇧🇷","EUA":"🇺🇸","Portugal":"🇵🇹","Espanha":"🇪🇸","França":"🇫🇷","Alemanha":"🇩🇪","Reino Unido":"🇬🇧","Itália":"🇮🇹","Japão":"🇯🇵","China":"🇨🇳","Índia":"🇮🇳","Argentina":"🇦🇷","Chile":"🇨🇱","Colômbia":"🇨🇴","México":"🇲🇽","Canadá":"🇨🇦","Austrália":"🇦🇺","Emirados Árabes":"🇦🇪","Tailândia":"🇹🇭","Singapura":"🇸🇬","Coreia do Sul":"🇰🇷","Hong Kong":"🇭🇰","Taiwan":"🇹🇼","África do Sul":"🇿🇦","Peru":"🇵🇪","Turquia":"🇹🇷","Grécia":"🇬🇷","Países Baixos":"🇳🇱","Suíça":"🇨🇭","Áustria":"🇦🇹","Polônia":"🇵🇱","Rep. Tcheca":"🇨🇿","Hungria":"🇭🇺","Indonésia":"🇮🇩","Filipinas":"🇵🇭","Vietnã":"🇻🇳","Malásia":"🇲🇾","Nova Zelândia":"🇳🇿","Egito":"🇪🇬","Catar":"🇶🇦","Israel":"🇮🇱","Marrocos":"🇲🇦","Quênia":"🇰🇪","Nigéria":"🇳🇬","Angola":"🇦🇴","Etiópia":"🇪🇹","Uruguai":"🇺🇾","Paraguai":"🇵🇾","Bolívia":"🇧🇴","Equador":"🇪🇨","Venezuela":"🇻🇪","Finlândia":"🇫🇮","Suécia":"🇸🇪","Noruega":"🇳🇴","Dinamarca":"🇩🇰","Irlanda":"🇮🇪","Islândia":"🇮🇸","Bélgica":"🇧🇪","Costa Rica":"🇨🇷","Panamá":"🇵🇦","Cuba":"🇨🇺","Jamaica":"🇯🇲","Rep. Dominicana":"🇩🇴","Porto Rico":"🇵🇷","Rússia":"🇷🇺","Ucrânia":"🇺🇦","Sri Lanka":"🇱🇰","Maldivas":"🇲🇻","Nepal":"🇳🇵","Paquistão":"🇵🇰","Cazaquistão":"🇰🇿","Uzbequistão":"🇺🇿","Myanmar":"🇲🇲","Camboja":"🇰🇭","Fiji":"🇫🇯","Croácia":"🇭🇷","Sérvia":"🇷🇸","Gana":"🇬🇭","Senegal":"🇸🇳","Tanzânia":"🇹🇿","Uganda":"🇺🇬","Maurício":"🇲🇺","Seicheles":"🇸🇨","Letônia":"🇱🇻","Estônia":"🇪🇪","Lituânia":"🇱🇹","Albânia":"🇦🇱","Macedônia":"🇲🇰","Eslovênia":"🇸🇮","Kuwait":"🇰🇼","Barein":"🇧🇭","Omã":"🇴🇲","Jordânia":"🇯🇴","Líbano":"🇱🇧","Irã":"🇮🇷","Arábia Saudita":"🇸🇦","Polinésia Francesa":"🇵🇫"};
+
+function norm(s){return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function searchAP(q){
+  if(!q||q.length<1)return[];
+  const nq=norm(q);
+  return AIRPORTS.map(a=>{
+    const nc=norm(a.c),nci=norm(a.city),nco=norm(a.ctry),nn=norm(a.n);
+    let sc=0;
+    if(nc===nq)sc=100;
+    else if(nc.startsWith(nq))sc=80;
+    else if(nci===nq)sc=90;
+    else if(nci.startsWith(nq))sc=70;
+    else if(nci.includes(nq))sc=55;
+    else if(nco.startsWith(nq))sc=45;
+    else if(nco.includes(nq))sc=30;
+    else if(nn.includes(nq))sc=20;
+    return{a,sc};
+  }).filter(x=>x.sc>0).sort((x,y)=>y.sc-x.sc).slice(0,8).map(x=>x.a);
+}
+
+/* ── STATIC DATA ─────────────────────────────────────────────────── */
+const AIRLINES=[{name:"LATAM",code:"LA",color:"#E31837"},{name:"Gol",code:"G3",color:"#F68B1F"},{name:"Azul",code:"AD",color:"#0046AD"},{name:"TAP",code:"TP",color:"#00A651"},{name:"Iberia",code:"IB",color:"#C60B1E"},{name:"American",code:"AA",color:"#0078D2"},{name:"Air France",code:"AF",color:"#002157"}];
+const PROMO=[{city:"Lisboa",ctry:"Portugal",price:1890,orig:3200,sav:41,img:"https://images.unsplash.com/photo-1555881400-74d7acaacd8b?w=400&q=80"},{city:"Buenos Aires",ctry:"Argentina",price:780,orig:1400,sav:44,img:"https://images.unsplash.com/photo-1589909202802-8f4aadce1849?w=400&q=80"},{city:"Miami",ctry:"EUA",price:1250,orig:2100,sav:40,img:"https://images.unsplash.com/photo-1533106497176-45ae19e68ba2?w=400&q=80"},{city:"Paris",ctry:"França",price:2100,orig:3800,sav:44,img:"https://images.unsplash.com/photo-1502602898657-3e91760cbb34?w=400&q=80"},{city:"Santiago",ctry:"Chile",price:620,orig:980,sav:36,img:"https://images.unsplash.com/photo-1508193638397-1c4234db14d8?w=400&q=80"},{city:"Dubai",ctry:"Emirados",price:2800,orig:4500,sav:37,img:"https://images.unsplash.com/photo-1512453979798-5ea266f8880c?w=400&q=80"}];
+const MAPDESTS=[{city:"São Paulo",price:280,x:30,y:68},{city:"Salvador",price:390,x:42,y:55},{city:"Recife",price:450,x:50,y:48},{city:"Buenos Aires",price:780,x:22,y:82},{city:"Santiago",price:620,x:18,y:78},{city:"Lisboa",price:1890,x:62,y:28},{city:"Miami",price:1250,x:20,y:35},{city:"Paris",price:2100,x:65,y:22}];
+const CALP={1:890,2:650,3:720,4:980,5:1100,6:590,7:630,8:870,9:750,10:680,11:920,12:1050,13:610,14:720,15:840,16:760,17:690,18:950,19:1200,20:580,21:640,22:880,23:800,24:1300,25:1450,26:1100,27:670,28:710,29:830,30:760};
+const MONROUTES=[{org:"GRU",dst:"LIS",min:1890,cur:2100,avg:2350,vr:-10.6,tr:"down"},{org:"GIG",dst:"EZE",min:780,cur:850,avg:950,vr:-10.5,tr:"down"},{org:"GRU",dst:"MIA",min:1250,cur:1400,avg:1600,vr:-12.5,tr:"stable"},{org:"GRU",dst:"CDG",min:2100,cur:2800,avg:3100,vr:33.3,tr:"up"}];
+const INITAERTS=[{id:1,route:"GRU → LIS",type:"email",thr:1800,on:true,hit:false},{id:2,route:"GIG → EZE",type:"whatsapp",thr:700,on:true,hit:true},{id:3,route:"GRU → MIA",type:"telegram",thr:1100,on:false,hit:false}];
+
+function genFlights(org,dst){
+  const base=400+Math.floor(Math.random()*1800);
+  return Array.from({length:6+Math.floor(Math.random()*4)},(_,i)=>{
+    const al=AIRLINES[Math.floor(Math.random()*AIRLINES.length)];
+    const dH=6+Math.floor(Math.random()*14),dM=[0,15,30,45][i%4];
+    const drH=1+Math.floor(Math.random()*11),drM=[0,15,30,45][Math.floor(Math.random()*4)];
+    const stops=Math.random()>.6?0:Math.random()>.5?1:2;
+    const price=Math.max(200,Math.round(base*(0.7+Math.random()*.8)));
+    return{id:"F"+i+Date.now(),airline:al,
+      dep:{t:String(dH).padStart(2,"0")+":"+String(dM).padStart(2,"0"),c:org.c},
+      arr:{t:String((dH+drH)%24).padStart(2,"0")+":"+String((dM+drM)%60).padStart(2,"0"),c:dst.c},
+      dur:drH+"h"+(drM>0?" "+drM+"m":""),durm:drH*60+drM,stops,
+      bag:Math.random()>.4?"1 bagagem":"Só mão",price,seats:Math.floor(Math.random()*8)+1};
+  }).sort((a,b)=>a.price-b.price);
+}
+
+/* ── SPARKLINE ───────────────────────────────────────────────────── */
+function Spark({data,color="#22d3ee",h=36}){
+  const mx=Math.max(...data),mn=Math.min(...data),r=mx-mn||1,w=110;
+  const pts=data.map((v,i)=>((i/(data.length-1))*w)+","+(h-((v-mn)/r)*(h-4)-2)).join(" ");
+  return e("svg",{width:w,height:h,style:{opacity:.85}},e("polyline",{points:pts,fill:"none",stroke:color,strokeWidth:"2",strokeLinecap:"round",strokeLinejoin:"round"}));
+}
+
+/* ── AIRPORT INPUT ───────────────────────────────────────────────── */
+function APInput({value,onChange,placeholder,dark}){
+  const [q,setQ]=useState(value?value.city+" ("+value.c+")":"");
+  const [open,setOpen]=useState(false);
+  const results=q.length>0?searchAP(q):[];
+  const base=dark?"bg-gray-900 border-gray-700 text-white":"bg-white border-gray-200 text-gray-900";
+  return e("div",{style:{position:"relative"}},
+    e("input",{value:q,placeholder,autoComplete:"off",
+      onChange:ev=>{setQ(ev.target.value);setOpen(true);if(!ev.target.value)onChange(null);},
+      onFocus:()=>setOpen(true),
+      onBlur:()=>setTimeout(()=>setOpen(false),180),
+      className:"w-full text-sm font-medium outline-none bg-transparent "+(dark?"text-white placeholder-gray-500":"text-gray-900 placeholder-gray-400")
+    }),
+    open&&results.length>0&&e("div",{
+      className:"absolute top-full left-0 mt-1 w-80 rounded-xl shadow-2xl border z-50 overflow-hidden "+base,
+      style:{zIndex:9999,maxHeight:300,overflowY:"auto"}
+    },
+      e("div",{className:"px-3 py-1.5 border-b text-xs "+(dark?"border-gray-800 text-gray-500":"border-gray-100 text-gray-400")},
+        "✈ "+results.length+" aeroporto"+(results.length>1?"s":"")+" encontrado"+(results.length>1?"s":"")
+      ),
+      results.map(a=>e("button",{key:a.c+a.city,
+        onMouseDown:()=>{onChange(a);setQ(a.city+" ("+a.c+")");setOpen(false);},
+        className:"w-full flex items-center gap-3 px-3 py-2 text-left transition-colors "+(dark?"hover:bg-gray-800":"hover:bg-gray-50")
+      },
+        e("span",{className:"text-base w-6 text-center flex-shrink-0"},FLAGS[a.ctry]||"🌍"),
+        e("span",{className:"text-xs font-bold px-1.5 py-0.5 rounded flex-shrink-0 "+(dark?"bg-gray-700 text-cyan-400":"bg-blue-50 text-blue-600")},a.c),
+        e("div",{className:"min-w-0"},
+          e("p",{className:"text-sm font-medium truncate "+(dark?"text-white":"text-gray-900")},a.city),
+          e("p",{className:"text-xs truncate "+(dark?"text-gray-400":"text-gray-500")},a.n+" · "+a.ctry)
+        )
+      ))
+    )
+  );
+}
+
+/* ── FLIGHT CARD ─────────────────────────────────────────────────── */
+function FCard({f,dark,best,fav,onFav,onMon}){
+  const d=dark;
+  return e("div",{className:"rounded-2xl border p-4 transition-all hover:shadow-lg "+(best?(d?"border-cyan-500/40 bg-cyan-500/5":"border-cyan-400/40 bg-cyan-50"):(d?"border-gray-700/50 bg-gray-900/40":"border-gray-200 bg-white"))},
+    best&&e("div",{className:"flex items-center gap-1 mb-2"},
+      e("span",{className:"text-xs font-semibold text-cyan-400"},e(IZap,{s:11,cx:"text-cyan-400 inline mr-1"}),"Melhor opção")
+    ),
+    e("div",{className:"flex items-center justify-between"},
+      e("div",{className:"flex items-center gap-2"},
+        e("div",{className:"w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold text-white",style:{background:f.airline.color}},f.airline.code),
+        e("span",{className:"text-sm font-medium "+(d?"text-gray-300":"text-gray-700")},f.airline.name)
+      ),
+      e("div",{className:"flex items-center gap-2"},
+        e("button",{onClick:()=>onFav(f.id),className:"p-1 rounded-lg "+(d?"hover:bg-gray-700":"hover:bg-gray-100")},
+          e(IHeart,{s:14,filled:fav,cx:fav?"text-red-400":d?"text-gray-500":"text-gray-400"})
+        ),
+        e("span",{className:"text-xl font-bold "+(d?"text-white":"text-gray-900")},"R$"+f.price.toLocaleString())
+      )
+    ),
+    e("div",{className:"flex items-center justify-between mt-3"},
+      e("div",{className:"text-center"},e("p",{className:"text-2xl font-bold "+(d?"text-white":"text-gray-900")},f.dep.t),e("p",{className:"text-xs "+(d?"text-gray-400":"text-gray-500")},f.dep.c)),
+      e("div",{className:"flex-1 mx-3 flex flex-col items-center"},
+        e("p",{className:"text-xs mb-1 "+(d?"text-gray-400":"text-gray-500")},f.dur),
+        e("div",{className:"w-full flex items-center gap-1"},e("div",{className:"flex-1 h-px "+(d?"bg-gray-600":"bg-gray-300")}),e(IPlane,{s:13,cx:d?"text-gray-400":"text-gray-400"}),e("div",{className:"flex-1 h-px "+(d?"bg-gray-600":"bg-gray-300")})),
+        e("p",{className:"text-xs mt-1 "+(f.stops===0?"text-emerald-400":f.stops===1?"text-yellow-400":"text-red-400")},f.stops===0?"Direto":f.stops+" escala"+(f.stops>1?"s":""))
+      ),
+      e("div",{className:"text-center"},e("p",{className:"text-2xl font-bold "+(d?"text-white":"text-gray-900")},f.arr.t),e("p",{className:"text-xs "+(d?"text-gray-400":"text-gray-500")},f.arr.c))
+    ),
+    e("div",{className:"flex items-center justify-between mt-3 pt-3 border-t "+(d?"border-gray-700/50":"border-gray-100")},
+      e("div",{className:"flex items-center gap-2"},
+        e("span",{className:"text-xs "+(d?"text-gray-400":"text-gray-500")},"🧳 "+f.bag),
+        f.seats<=3&&e("span",{className:"text-xs text-red-400 font-medium"},"⚡ "+f.seats+" assentos")
+      ),
+      e("button",{onClick:onMon,className:"text-xs px-3 py-1.5 rounded-lg font-medium "+(d?"bg-gray-800 text-cyan-400 hover:bg-gray-700":"bg-gray-100 text-blue-600 hover:bg-gray-200")},"Monitorar")
+    )
+  );
+}
+
+/* ── APP ─────────────────────────────────────────────────────────── */
+function App(){
+  const [dark,setDark]=useState(true);
+  const [page,setPage]=useState("home");
+  const [org,setOrg]=useState(null);
+  const [dst,setDst]=useState(null);
+  const [df,setDf]=useState("2026-07-10");
+  const [dt,setDt]=useState("2026-07-17");
+  const [pax,setPax]=useState(1);
+  const [flights,setFlights]=useState([]);
+  const [loading,setLoading]=useState(false);
+  const [sortBy,setSortBy]=useState("price");
+  const [fstops,setFstops]=useState("all");
+  const [favs,setFavs]=useState(new Set());
+  const [alerts,setAlerts]=useState(INITAERTS);
+  const [nroute,setNroute]=useState("");
+  const [nprice,setNprice]=useState("");
+
+  const D=dark;
+  const bg=D?"#030712":"#f9fafb";
+  const card="rounded-2xl border "+(D?"bg-gray-900/40 border-gray-700/50":"bg-white border-gray-200");
+  const txt=D?"text-white":"text-gray-900";
+  const sub=D?"text-gray-400":"text-gray-500";
+  const grad="linear-gradient(135deg,#7c3aed,#06b6d4)";
+
+  function doSearch(){
+    if(!org||!dst)return;
+    setLoading(true);setPage("results");
+    setTimeout(()=>{setFlights(genFlights(org,dst));setLoading(false);},1100);
+  }
+  function togFav(id){setFavs(f=>{const n=new Set(f);n.has(id)?n.delete(id):n.add(id);return n;});}
+  function togAlert(id){setAlerts(a=>a.map(x=>x.id===id?{...x,on:!x.on}:x));}
+  function addAlert(){
+    if(!nroute||!nprice)return;
+    setAlerts(a=>[...a,{id:Date.now(),route:nroute,type:"email",thr:Number(nprice),on:true,hit:false}]);
+    setNroute("");setNprice("");
+  }
+
+  const filtered=flights.filter(f=>fstops==="all"||(fstops==="direct"&&f.stops===0)||(fstops==="1"&&f.stops===1)).sort((a,b)=>sortBy==="price"?a.price-b.price:a.durm-b.durm);
+  const calMin=Math.min(...Object.values(CALP)),calMax=Math.max(...Object.values(CALP));
+
+  /* Search box */
+  function SBox(){
+    return e("div",{className:"rounded-2xl border shadow-xl "+(D?"bg-gray-900/80 border-gray-700/50":"bg-white border-gray-200")},
+      e("div",{className:"grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x "+(D?"divide-gray-700/50":"divide-gray-200")},
+        ...[
+          {lbl:"De",icon:e(IPin,{s:12,cx:D?"text-cyan-400":"text-blue-500"}),content:e(APInput,{value:org,onChange:setOrg,placeholder:"Origem",dark:D})},
+          {lbl:"Para",icon:e(IPin,{s:12,cx:D?"text-cyan-400":"text-blue-500"}),content:e(APInput,{value:dst,onChange:setDst,placeholder:"Destino",dark:D})},
+          {lbl:"Ida",icon:e(ICal,{s:12,cx:D?"text-cyan-400":"text-blue-500"}),content:e("input",{type:"date",value:df,onChange:ev=>setDf(ev.target.value),style:{colorScheme:D?"dark":"light"},className:"w-full text-sm font-medium outline-none bg-transparent "+(D?"text-white":"text-gray-900")})},
+          {lbl:"Volta",icon:e(ICal,{s:12,cx:D?"text-cyan-400":"text-blue-500"}),content:e("input",{type:"date",value:dt,onChange:ev=>setDt(ev.target.value),style:{colorScheme:D?"dark":"light"},className:"w-full text-sm font-medium outline-none bg-transparent "+(D?"text-white":"text-gray-900")})},
+          {lbl:"Passageiros",icon:e(IUsers,{s:12,cx:D?"text-cyan-400":"text-blue-500"}),content:e("div",{className:"flex items-center gap-2"},
+            e("button",{onClick:()=>setPax(p=>Math.max(1,p-1)),className:"w-5 h-5 rounded-full border text-xs flex items-center justify-center "+(D?"border-gray-600 text-gray-300":"border-gray-300 text-gray-600")},"-"),
+            e("span",{className:"text-sm font-medium "+txt},pax),
+            e("button",{onClick:()=>setPax(p=>Math.min(9,p+1)),className:"w-5 h-5 rounded-full border text-xs flex items-center justify-center "+(D?"border-gray-600 text-gray-300":"border-gray-300 text-gray-600")},"+")
+          )},
+        ].map((f,i)=>e("div",{key:i,className:"px-4 py-3"},
+          e("p",{className:"text-xs font-medium flex items-center gap-1 mb-1 "+sub},f.icon,f.lbl),
+          f.content
+        ))
+      ),
+      e("div",{className:"p-3 border-t flex justify-end "+(D?"border-gray-700/50":"border-gray-200")},
+        e("button",{onClick:doSearch,className:"px-8 py-2.5 rounded-xl text-white text-sm font-semibold hover:opacity-90 transition-opacity flex items-center gap-2 shadow-lg",style:{background:grad}},
+          e(ISearch,{s:15,cx:"text-white"}),"Buscar Passagens"
+        )
+      )
+    );
+  }
+
+  const navLinks=[{id:"home",lbl:"Início"},{id:"results",lbl:"Buscar"},{id:"monitor",lbl:"Monitoramento"},{id:"alerts",lbl:"Alertas"},{id:"dashboard",lbl:"Dashboard"},{id:"calendar",lbl:"Calendário"},{id:"map",lbl:"Mapa"}];
+
+  return e("div",{style:{minHeight:"100vh",background:bg,fontFamily:"'DM Sans',system-ui,sans-serif"}},
+
+    /* NAV */
+    e("nav",{className:"sticky top-0 z-40 border-b "+(D?"border-gray-800/60":"border-gray-200"),style:{background:D?"rgba(3,7,18,0.92)":"rgba(255,255,255,0.92)",backdropFilter:"blur(12px)"}},
+      e("div",{className:"max-w-7xl mx-auto px-4 h-14 flex items-center justify-between"},
+        e("button",{onClick:()=>setPage("home"),className:"flex items-center gap-2"},
+          e("div",{className:"w-7 h-7 rounded-lg flex items-center justify-center",style:{background:grad}},e(IPlane,{s:13,cx:"text-white"})),
+          e("span",{className:"font-bold text-base",style:{background:"linear-gradient(90deg,#a78bfa,#22d3ee)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}},"AirDeals")
+        ),
+        e("div",{className:"hidden md:flex items-center gap-1"},
+          navLinks.map(l=>e("button",{key:l.id,onClick:()=>setPage(l.id),
+            className:"px-3 py-1.5 rounded-lg text-sm font-medium transition-colors "+(page===l.id?(D?"bg-violet-600/20 text-violet-400":"bg-violet-100 text-violet-600"):(D?"text-gray-400 hover:text-white hover:bg-gray-800":"text-gray-600 hover:text-gray-900 hover:bg-gray-100"))
+          },l.lbl))
+        ),
+        e("div",{className:"flex items-center gap-2"},
+          e("button",{onClick:()=>setDark(d=>!d),className:"p-2 rounded-lg "+(D?"text-gray-400 hover:text-white hover:bg-gray-800":"text-gray-500 hover:text-gray-900 hover:bg-gray-100")},D?e(ISun,{s:16}):e(IMoon,{s:16})),
+          e("button",{className:"px-3 py-1.5 rounded-lg text-white text-sm font-medium flex items-center gap-1.5 hover:opacity-90",style:{background:grad}},e(ILogin,{s:13,cx:"text-white"}),"Entrar")
+        )
+      )
+    ),
+
+    e("div",{className:"max-w-7xl mx-auto px-4 py-8"},
+
+      /* HOME */
+      page==="home"&&e("div",{},
+        e("div",{className:"relative overflow-hidden rounded-3xl mb-8 py-16 px-6 text-center",style:{background:D?"linear-gradient(135deg,#1a0533,#0a1628 40%,#001a2e)":"linear-gradient(135deg,#f5f0ff,#e0f2fe)"}},
+          e("div",{className:"relative z-10"},
+            e("div",{className:"inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium mb-4 border",style:{borderColor:"rgba(139,92,246,.3)",background:"rgba(139,92,246,.1)",color:"#a78bfa"}},"✨ Monitoramento em tempo real"),
+            e("h1",{className:"text-4xl md:text-5xl font-bold mb-3 leading-tight "+txt},
+              "Encontre passagens aéreas",e("br"),
+              e("span",{style:{background:"linear-gradient(90deg,#a78bfa,#22d3ee)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}},"pelo menor preço")
+            ),
+            e("p",{className:"text-lg mb-8 "+sub},"Monitore voos, receba alertas e economize em suas viagens."),
+            e(SBox)
+          )
+        ),
+        e("div",{className:"grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"},
+          ...[{v:"12.847",l:"Rotas monitoradas",ic:e(IGlobe,{s:17}),c:"violet"},{v:"89.2k",l:"Alertas enviados",ic:e(IBell,{s:17}),c:"cyan"},{v:"R$420",l:"Economia média",ic:e(ITrend,{s:17}),c:"emerald"},{v:"45.3k",l:"Usuários ativos",ic:e(IUsers,{s:17}),c:"blue"}].map((s,i)=>
+            e("div",{key:i,className:card+" p-4"},
+              e("div",{className:"w-8 h-8 rounded-xl flex items-center justify-center mb-2 "+(s.c==="violet"?"bg-violet-500/20 text-violet-400":s.c==="cyan"?"bg-cyan-500/20 text-cyan-400":s.c==="emerald"?"bg-emerald-500/20 text-emerald-400":"bg-blue-500/20 text-blue-400")},s.ic),
+              e("p",{className:"text-2xl font-bold "+txt},s.v),
+              e("p",{className:"text-xs "+sub},s.l)
+            )
+          )
+        ),
+        e("h2",{className:"text-xl font-bold mb-4 "+txt},"🔥 Destinos em promoção"),
+        e("div",{className:"grid grid-cols-2 md:grid-cols-3 gap-4"},
+          PROMO.map((d,i)=>e("div",{key:i,className:"rounded-2xl overflow-hidden cursor-pointer group",onClick:()=>setPage("results")},
+            e("div",{className:"relative overflow-hidden",style:{height:140}},
+              e("img",{src:d.img,alt:d.city,className:"w-full h-full object-cover transition-transform duration-300 group-hover:scale-105",loading:"lazy"}),
+              e("div",{className:"absolute inset-0",style:{background:"linear-gradient(to top,rgba(0,0,0,.7),transparent)"}}),
+              e("div",{className:"absolute top-2 right-2 text-white text-xs font-bold px-2 py-0.5 rounded-full",style:{background:"#10b981"}},"-"+d.sav+"%"),
+              e("div",{className:"absolute bottom-3 left-3"},e("p",{className:"text-white font-bold text-sm"},d.city),e("p",{className:"text-gray-300 text-xs"},d.ctry))
+            ),
+            e("div",{className:card.replace("rounded-2xl","")+" border-t-0 rounded-b-2xl px-3 py-2"},
+              e("div",{className:"flex items-center justify-between"},
+                e("div",{},e("p",{className:"text-xs "+sub},"a partir de"),e("p",{className:"text-lg font-bold "+txt},"R$"+d.price.toLocaleString())),
+                e("div",{className:"text-right"},e("p",{className:"text-xs line-through "+(D?"text-gray-500":"text-gray-400")},"R$"+d.orig.toLocaleString()),e("p",{className:"text-xs text-emerald-400 font-medium"},"Economize R$"+(d.orig-d.price).toLocaleString()))
+              )
+            )
+          ))
+        )
+      ),
+
+      /* RESULTS */
+      page==="results"&&e("div",{},
+        e("div",{className:"mb-6"},e(SBox)),
+        loading?e("div",{className:"space-y-3"},...[0,1,2,3,4].map(i=>e("div",{key:i,className:"rounded-2xl h-32 ap "+(D?"bg-gray-800/50":"bg-gray-200")})))
+        :flights.length>0?e("div",{className:"grid md:grid-cols-4 gap-6"},
+          e("div",{className:card+" p-4 h-fit"},
+            e("p",{className:"text-sm font-bold mb-4 flex items-center gap-2 "+txt},e(IFilter,{s:13}),"Filtros"),
+            e("div",{className:"mb-4"},
+              e("p",{className:"text-xs font-medium mb-2 "+sub},"Ordenar por"),
+              ...[{v:"price",l:"Menor preço"},{v:"dur",l:"Menor duração"}].map(s=>e("label",{key:s.v,className:"flex items-center gap-2 cursor-pointer mb-1.5"},e("input",{type:"radio",checked:sortBy===s.v,onChange:()=>setSortBy(s.v),style:{accentColor:"#7c3aed"}}),e("span",{className:"text-sm "+(D?"text-gray-300":"text-gray-700")},s.l)))
+            ),
+            e("div",{},
+              e("p",{className:"text-xs font-medium mb-2 "+sub},"Escalas"),
+              ...[{v:"all",l:"Todos"},{v:"direct",l:"Direto"},{v:"1",l:"1 escala"}].map(s=>e("label",{key:s.v,className:"flex items-center gap-2 cursor-pointer mb-1.5"},e("input",{type:"radio",checked:fstops===s.v,onChange:()=>setFstops(s.v),style:{accentColor:"#7c3aed"}}),e("span",{className:"text-sm "+(D?"text-gray-300":"text-gray-700")},s.l)))
+            )
+          ),
+          e("div",{className:"md:col-span-3 space-y-3"},
+            e("div",{className:"flex justify-between items-center mb-1"},e("p",{className:"text-sm "+sub},filtered.length+" voos encontrados"),e("p",{className:"text-xs "+(D?"text-gray-500":"text-gray-400")},"Por pessoa · ida e volta")),
+            ...filtered.map((f,i)=>e(FCard,{key:f.id,f,dark:D,best:i===0,fav:favs.has(f.id),onFav:togFav,onMon:()=>setPage("monitor")}))
+          )
+        )
+        :e("div",{className:"text-center py-20"},e(IPlane,{s:48,cx:"mx-auto mb-4 "+(D?"text-gray-600":"text-gray-300")}),e("p",{className:"text-lg font-medium "+sub},"Selecione origem e destino para buscar voos"))
+      ),
+
+      /* MONITOR */
+      page==="monitor"&&e("div",{},
+        e("h1",{className:"text-2xl font-bold mb-6 "+txt},"📊 Monitoramento de Preços"),
+        e("div",{className:"grid md:grid-cols-2 gap-4"},
+          MONROUTES.map((r,i)=>e("div",{key:i,className:card+" p-5"},
+            e("div",{className:"flex items-center justify-between mb-3"},
+              e("div",{className:"flex items-center gap-2"},e("span",{className:"font-bold text-lg "+txt},r.org),e(IArrow,{s:13,cx:sub}),e("span",{className:"font-bold text-lg "+txt},r.dst)),
+              e("span",{className:"text-xs px-2 py-1 rounded-full font-medium "+(r.tr==="down"?"bg-emerald-500/20 text-emerald-400":r.tr==="up"?"bg-red-500/20 text-red-400":"bg-gray-500/20 text-gray-400")},(r.tr==="down"?"↓":r.tr==="up"?"↑":"→")+" "+Math.abs(r.vr).toFixed(1)+"%")
+            ),
+            e("div",{className:"grid grid-cols-3 gap-2 mb-3"},
+              [{l:"Mínimo",v:"R$"+r.min.toLocaleString(),cx:"text-emerald-400"},{l:"Atual",v:"R$"+r.cur.toLocaleString(),cx:txt},{l:"Média",v:"R$"+r.avg.toLocaleString(),cx:"text-blue-400"}].map((m,j)=>
+                e("div",{key:j,className:"rounded-xl p-2 text-center "+(D?"bg-gray-800/50":"bg-gray-50")},e("p",{className:"text-base font-bold "+m.cx},m.v),e("p",{className:"text-xs "+sub},m.l))
+              )
+            ),
+            e("div",{className:"rounded-xl p-3 "+(D?"bg-gray-800/30":"bg-gray-50")},
+              e("p",{className:"text-xs font-medium mb-2 "+sub},"Histórico de preços"),
+              e(Spark,{data:[r.min*1.3,r.min*1.1,r.avg,r.cur,r.min*.95,r.cur,r.avg*.9,r.cur],color:r.tr==="down"?"#34d399":r.tr==="up"?"#f87171":"#60a5fa"})
+            )
+          ))
+        )
+      ),
+
+      /* ALERTS */
+      page==="alerts"&&e("div",{},
+        e("h1",{className:"text-2xl font-bold mb-6 "+txt},"🔔 Alertas Automáticos"),
+        e("div",{className:card+" p-5 mb-6"},
+          e("p",{className:"text-sm font-semibold mb-3 "+txt},"Criar novo alerta"),
+          e("div",{className:"grid grid-cols-1 sm:grid-cols-4 gap-3"},
+            e("input",{value:nroute,onChange:ev=>setNroute(ev.target.value),placeholder:"Rota (ex: GRU → LIS)",className:"sm:col-span-2 px-3 py-2 rounded-xl border text-sm outline-none "+(D?"bg-gray-800 border-gray-700 text-white placeholder-gray-500":"bg-gray-50 border-gray-200 text-gray-900")}),
+            e("input",{value:nprice,onChange:ev=>setNprice(ev.target.value),type:"number",placeholder:"Limite (R$)",className:"px-3 py-2 rounded-xl border text-sm outline-none "+(D?"bg-gray-800 border-gray-700 text-white placeholder-gray-500":"bg-gray-50 border-gray-200 text-gray-900")}),
+            e("button",{onClick:addAlert,className:"px-4 py-2 rounded-xl text-white text-sm font-medium hover:opacity-90",style:{background:grad}},"+ Criar alerta")
+          )
+        ),
+        e("div",{className:"space-y-3"},
+          alerts.map(a=>e("div",{key:a.id,className:card+" p-4 flex items-center justify-between"},
+            e("div",{className:"flex items-center gap-3"},
+              e("div",{className:"w-9 h-9 rounded-xl flex items-center justify-center "+(a.hit?"bg-amber-500/20":a.on?"bg-emerald-500/20":"bg-gray-500/20")},e(IBell,{s:16,cx:a.hit?"text-amber-400":a.on?"text-emerald-400":"text-gray-400"})),
+              e("div",{},
+                e("p",{className:"text-sm font-medium "+txt},a.route),
+                e("p",{className:"text-xs "+sub},"Abaixo de R$"+a.thr.toLocaleString()+" · ",e("span",{className:a.type==="email"?"text-blue-400":a.type==="whatsapp"?"text-emerald-400":"text-cyan-400"},a.type==="email"?"📧 E-mail":a.type==="whatsapp"?"💬 WhatsApp":"✈️ Telegram"))
+              ),
+              a.hit&&e("span",{className:"text-xs bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full font-medium"},"⚡ Disparado")
+            ),
+            e("button",{onClick:()=>togAlert(a.id),className:"relative w-9 h-5 rounded-full transition-colors flex-shrink-0 "+(a.on?"bg-violet-600":D?"bg-gray-700":"bg-gray-300")},
+              e("span",{className:"absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-all "+(a.on?"left-4":"left-0.5")})
+            )
+          ))
+        )
+      ),
+
+      /* DASHBOARD */
+      page==="dashboard"&&e("div",{},
+        e("h1",{className:"text-2xl font-bold mb-6 "+txt},"📈 Dashboard"),
+        e("div",{className:"grid grid-cols-2 md:grid-cols-4 gap-4 mb-6"},
+          ...[{v:"4",l:"Rotas monitoradas",ic:e(IGlobe,{s:17}),s:"+1 esta semana",c:"violet"},{v:"3",l:"Alertas ativos",ic:e(IBell,{s:17}),s:"2 disparados",c:"cyan"},{v:"R$1.8k",l:"Economia potencial",ic:e(ITrend,{s:17}),s:"em voos monitorados",c:"emerald"},{v:"7",l:"Quedas de preço",ic:e(IZap,{s:17}),s:"últimos 30 dias",c:"amber"}].map((s,i)=>
+            e("div",{key:i,className:card+" p-4"},
+              e("div",{className:"w-8 h-8 rounded-xl flex items-center justify-center mb-2 "+(s.c==="violet"?"bg-violet-500/20 text-violet-400":s.c==="cyan"?"bg-cyan-500/20 text-cyan-400":s.c==="emerald"?"bg-emerald-500/20 text-emerald-400":"bg-amber-500/20 text-amber-400")},s.ic),
+              e("p",{className:"text-2xl font-bold "+txt},s.v),
+              e("p",{className:"text-xs font-medium "+(D?"text-gray-300":"text-gray-700")},s.l),
+              e("p",{className:"text-xs "+sub},s.s)
+            )
+          )
+        ),
+        e("div",{className:card+" overflow-hidden"},
+          e("table",{className:"w-full text-sm"},
+            e("thead",{},e("tr",{className:D?"bg-gray-800/60":"bg-gray-50"},
+              ...["Rota","Mín","Atual","Média","Variação","Tendência"].map(h=>e("th",{key:h,className:"px-4 py-3 text-left text-xs font-semibold "+sub},h))
+            )),
+            e("tbody",{},MONROUTES.map((r,i)=>e("tr",{key:i,className:"border-t transition-colors "+(D?"border-gray-800/50 hover:bg-gray-800/30":"border-gray-100 hover:bg-gray-50")},
+              e("td",{className:"px-4 py-3 font-medium "+txt},r.org+" → "+r.dst),
+              e("td",{className:"px-4 py-3 text-emerald-400 font-semibold"},"R$"+r.min.toLocaleString()),
+              e("td",{className:"px-4 py-3 "+(D?"text-gray-200":"text-gray-700")},"R$"+r.cur.toLocaleString()),
+              e("td",{className:"px-4 py-3 "+sub},"R$"+r.avg.toLocaleString()),
+              e("td",{className:"px-4 py-3 font-medium "+(r.vr<0?"text-emerald-400":"text-red-400")},(r.vr>0?"+":"")+r.vr.toFixed(1)+"%"),
+              e("td",{className:"px-4 py-3"},e(Spark,{data:[r.min,r.avg,r.cur,r.avg*.9,r.cur],h:26,color:r.tr==="down"?"#34d399":r.tr==="up"?"#f87171":"#60a5fa"}))
+            )))
+          )
+        )
+      ),
+
+      /* CALENDAR */
+      page==="calendar"&&e("div",{},
+        e("div",{className:"flex items-center justify-between mb-6 flex-wrap gap-3"},
+          e("h1",{className:"text-2xl font-bold "+txt},"📅 Calendário de Tarifas"),
+          e("div",{className:"flex items-center gap-3"},
+            e("span",{className:"flex items-center gap-1 text-xs text-emerald-400"},e("span",{className:"w-3 h-3 rounded-sm inline-block bg-emerald-500/40"}),"Mais barato"),
+            e("span",{className:"flex items-center gap-1 text-xs text-red-400"},e("span",{className:"w-3 h-3 rounded-sm inline-block bg-red-500/40"}),"Mais caro")
+          )
+        ),
+        e("div",{className:card+" p-5"},
+          e("div",{className:"flex items-center justify-between mb-4"},
+            e("button",{className:"p-2 rounded-lg "+(D?"hover:bg-gray-800 text-gray-400":"hover:bg-gray-100 text-gray-500")},"←"),
+            e("p",{className:"font-bold text-lg "+txt},"Junho 2026"),
+            e("button",{className:"p-2 rounded-lg "+(D?"hover:bg-gray-800 text-gray-400":"hover:bg-gray-100 text-gray-500")},"→")
+          ),
+          e("div",{className:"grid grid-cols-7 gap-1 mb-2"},...["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map(d=>e("p",{key:d,className:"text-center text-xs font-semibold "+sub},d))),
+          e("div",{className:"grid grid-cols-7 gap-1"},
+            ...[...Array(6)].map((_,i)=>e("div",{key:"e"+i})),
+            ...Object.entries(CALP).map(([day,price])=>{
+              const cheap=price<=calMin*1.1,exp=price>=calMax*.9;
+              return e("div",{key:day,className:"rounded-xl p-1.5 cursor-pointer transition-all hover:scale-105 text-center "+(cheap?(D?"bg-emerald-500/20 border border-emerald-500/30":"bg-emerald-50 border border-emerald-200"):exp?(D?"bg-red-500/20 border border-red-500/30":"bg-red-50 border border-red-200"):(D?"bg-gray-800/50 border border-gray-700/30":"bg-gray-50 border border-gray-200"))},
+                e("p",{className:"text-xs font-medium "+sub},day),
+                e("p",{className:"text-xs font-bold "+(cheap?"text-emerald-400":exp?"text-red-400":D?"text-gray-200":"text-gray-700")},"R$"+price)
+              );
+            })
+          )
+        )
+      ),
+
+      /* MAP */
+      page==="map"&&e("div",{},
+        e("h1",{className:"text-2xl font-bold mb-1 "+txt},"🗺️ Mapa de Oportunidades"),
+        e("p",{className:"text-sm mb-6 "+sub},"Saindo do Rio de Janeiro — menores preços encontrados"),
+        e("div",{className:card+" overflow-hidden",style:{height:400,position:"relative"}},
+          e("div",{className:"absolute inset-0",style:{background:D?"linear-gradient(160deg,#0a1628,#0d2444 40%,#0a1628)":"linear-gradient(160deg,#dbeafe,#e0f2fe)"}}),
+          e("div",{className:"absolute",style:{left:"35%",top:"65%",transform:"translate(-50%,-50%)"}},
+            e("div",{style:{position:"relative"}},
+              e("div",{className:"w-4 h-4 rounded-full border-2 border-white shadow-lg",style:{background:"#7c3aed"}}),
+              e("div",{className:"absolute px-2 py-0.5 rounded-full text-white text-xs font-medium whitespace-nowrap shadow",style:{bottom:"calc(100% + 4px)",left:"50%",transform:"translateX(-50%)",background:"#7c3aed"}},"Rio de Janeiro")
+            )
+          ),
+          ...MAPDESTS.map((d,i)=>e("div",{key:i,className:"absolute cursor-pointer group",style:{left:d.x+"%",top:d.y+"%",transform:"translate(-50%,-50%)"},onClick:()=>setPage("results")},
+            e("div",{className:"rounded-xl px-2.5 py-1.5 border transition-all duration-200 group-hover:scale-110 shadow-lg "+(D?"bg-gray-900/90 border-gray-700":"bg-white/90 border-gray-200")},
+              e("div",{className:"w-1.5 h-1.5 rounded-full bg-cyan-400 mx-auto mb-0.5"}),
+              e("p",{className:"text-xs font-semibold whitespace-nowrap "+txt},d.city),
+              e("p",{className:"text-xs text-cyan-400 font-bold whitespace-nowrap"},"R$"+d.price.toLocaleString())
+            )
+          )),
+          e("div",{className:"absolute bottom-4 left-4 text-xs px-3 py-1.5 rounded-xl "+(D?"bg-gray-800/80 text-gray-400":"bg-white/80 text-gray-500")},"💡 Clique em um destino para ver voos")
+        ),
+        e("div",{className:"grid grid-cols-2 md:grid-cols-4 gap-3 mt-4"},
+          MAPDESTS.slice(0,4).map((d,i)=>e("button",{key:i,onClick:()=>setPage("results"),className:card+" p-3 text-left transition-all hover:scale-105"},
+            e("p",{className:"text-sm font-semibold "+txt},d.city),
+            e("p",{className:"text-lg font-bold text-cyan-400"},"R$"+d.price.toLocaleString()),
+            e("p",{className:"text-xs "+sub},"Ver voos →")
+          ))
+        )
+      )
+    ),
+
+    /* FOOTER */
+    e("footer",{className:"border-t mt-12 py-8 "+(D?"border-gray-800/60":"border-gray-200")},
+      e("div",{className:"max-w-7xl mx-auto px-4"},
+        e("div",{className:"flex flex-col md:flex-row items-center justify-between gap-4"},
+          e("div",{className:"flex items-center gap-2"},
+            e("div",{className:"w-6 h-6 rounded-lg flex items-center justify-center",style:{background:grad}},e(IPlane,{s:11,cx:"text-white"})),
+            e("span",{className:"font-bold text-sm",style:{background:"linear-gradient(90deg,#a78bfa,#22d3ee)",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent"}},"AirDeals")
+          ),
+          e("p",{className:"text-xs "+(D?"text-gray-600":"text-gray-400")},"© 2026 AirDeals · 438 aeroportos · 80+ países")
+        )
+      )
+    )
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(e(App));
+</script>
+</body>
+</html>
